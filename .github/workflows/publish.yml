@@ -1,0 +1,25 @@
+name: Schedule uploads
+on:
+  schedule:
+    - cron: '43 3,15 * * *'   # fills slots days ahead; YouTube does the exact 6 AM publish
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: publish
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11', cache: pip}
+      - run: pip install -r requirements.txt
+      - run: python publish.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          YOUTUBE_TOKEN_B64: ${{ secrets.YOUTUBE_TOKEN_B64 }}
+          ANCHOR_DATE: ${{ vars.ANCHOR_DATE }}
+          GAP_DAYS: ${{ vars.GAP_DAYS }}
+          VIDEOS_PER_SLOT: ${{ vars.VIDEOS_PER_SLOT }}

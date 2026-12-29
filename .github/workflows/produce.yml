@@ -1,0 +1,35 @@
+name: Produce video
+on:
+  schedule:
+    - cron: '17 1,7,13,19 * * *'   # 4 videos a day
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: produce
+jobs:
+  produce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11', cache: pip}
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core fonts-noto-core libfribidi0 libasound2t64
+          pip install -r requirements.txt
+      - run: python produce.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVENLABS_VOICE_ID_EN: ${{ secrets.ELEVENLABS_VOICE_ID_EN }}
+          ELEVENLABS_VOICE_ID_TE: ${{ secrets.ELEVENLABS_VOICE_ID_TE }}
+          AZURE_SPEECH_KEY: ${{ secrets.AZURE_SPEECH_KEY }}
+          AZURE_SPEECH_REGION: ${{ vars.AZURE_SPEECH_REGION }}
+          AZURE_VOICE: ${{ vars.AZURE_VOICE }}
+          TTS_PROVIDER: ${{ vars.TTS_PROVIDER }}
+          CHANNEL_LANG: ${{ vars.CHANNEL_LANG }}
+          MAX_QUEUE: ${{ vars.MAX_QUEUE }}
