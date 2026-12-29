@@ -12,7 +12,7 @@ Format: hook question, three options, countdown, reveal, loop line. 25-45 second
 | Step | Code | Notes |
 |---|---|---|
 | Idea, script, fact-check | `shorts/content.py` | Grounded Gemini; needs 2+ source sites and a second strict check |
-| Voice and word timing | `shorts/voice.py` | Azure Speech (default) or ElevenLabs via `TTS_PROVIDER` |
+| Voice and word timing | `shorts/voice.py` | Gemini TTS (default, estimated timing), Azure or ElevenLabs via `TTS_PROVIDER` |
 | Animation and captions | `shorts/render.py` | Fixed engine; the model supplies data, never code |
 | Queue | `shorts/store.py` | One GitHub release per episode |
 | Schedule and upload | `shorts/schedule.py`, `publish.py` | Private upload with `publishAt` |

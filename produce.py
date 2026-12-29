@@ -5,10 +5,13 @@ from shorts import config, content, render, voice
 from shorts.store import ReleaseStore
 
 def make_speaker():
-    if config.env("TTS_PROVIDER", "azure") == "elevenlabs":
+    if provider = config.env("TTS_PROVIDER", "gemini")
+    if provider == "elevenlabs":
         model = config.env("ELEVENLABS_MODEL_ID", "eleven_v3" if config.LANG == "te" else "eleven_multilingual_v2")
         return voice.elevenlabs(os.environ["ELEVENLABS_API_KEY"],
                                 os.environ[f"ELEVENLABS_VOICE_ID_{config.LANG.upper()}"], model)
+    if provider == "gemini":
+        return voice.gemini(os.environ["GEMINI_API_KEY"], config.env("GEMINI_VOICE", "Kore"))
     default = {"en": "en-IN-PrabhatNeural", "te": "te-IN-MohanNeural"}[config.LANG]
     return voice.azure(os.environ["AZURE_SPEECH_KEY"], config.env("AZURE_SPEECH_REGION", "centralindia"),
                        config.env("AZURE_VOICE", default))

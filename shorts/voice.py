@@ -1,5 +1,7 @@
-import base64, subprocess
+import base64, subprocess, time
 import numpy as np, requests
+from google import genai
+from google.genai import errors, types
 
 SR = 44100
 SEGMENTS = ["hook", "guess", "reveal", "loop"]
@@ -19,9 +21,9 @@ def words_from_alignment(al, offset):
         words.append((cur, start + offset, end + offset))
     return words
 
-def decode(mp3_bytes):
-    p = subprocess.run(["ffmpeg", "-v", "error", "-i", "pipe:0", "-f", "f32le", "-ac", "1", "-ar", str(SR), "pipe:1"],
-                       input=mp3_bytes, capture_output=True, check=True)
+def decode(audio_bytes, input_format=()):
+    p = subprocess.run(["ffmpeg", "-v", "error", *input_format, "-i", "pipe:0", "-f", "f32le", "-ac", "1", "-ar", str(SR), "pipe:1"],
+                       input=audio_bytes, capture_output=True, check=True)
     return np.frombuffer(p.stdout, dtype=np.float32)
 
 def elevenlabs(api_key, voice_id, model_id):
@@ -73,13 +75,47 @@ def azure(key, region, voice_name):
         return pcm, azure_words(events, text, len(pcm) / SR)
     return speak
 
+def gemini(api_key, voice_name, models=("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"),
+           http_options=None, pause=30):
+    """Free-tier friendly: waits out per-minute limits, then tries the lighter model."""
+    client = genai.Client(api_key=api_key, http_options=http_options)
+    config = types.GenerateContentConfig(
+        response_modalities=["AUDIO"],
+        speech_config=types.SpeechConfig(voice_config=types.VoiceConfig(
+            prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=voice_name))))
+
+    def speak(text):
+        last = None
+        for model in models:
+            for attempt in range(3):
+                try:
+                    r = client.models.generate_content(model=model, contents=text, config=config)
+                    data = r.candidates[0].content.parts[0].inline_data.data
+                    if data[:4] == b"RIFF":
+                        pcm = decode(data)
+                    else:  # bare 24 kHz 16-bit PCM
+                        pcm = decode(data, ["-f", "s16le", "-ar", "24000", "-ac", "1"])
+                    # No timings from Gemini: captions are spread across the clip by word length.
+                    return pcm, azure_words([], text, len(pcm) / SR)
+                except errors.APIError as e:
+                    if e.code not in (404, 429, 500, 502, 503, 504):
+                        raise
+                    last = e
+                    print(f"[tts] {model} failed with {e.code}")
+                    if e.code == 404:
+                        break
+                    if attempt < 2:
+                        time.sleep(pause * (attempt + 1))
+        raise RuntimeError(f"Gemini speech failed: {last}")
+    return speak
+
 def narrate(episode, speak):
     """Returns (audio, segments{name:(start,end,pause_end)}, words)."""
     audio, segs, words, t = [], {}, [], 0.0
     for name in SEGMENTS:
         pcm, al = speak(episode[name])
         dur, gap = len(pcm) / SR, GAP_AFTER[name]
-        if isinstance(al, list):  # Azure: ready-made word timings
+        if isinstance(al, list):  # Azure and Gemini: word timings
             words += [(w, s + t, e + t) for w, s, e in al]
         else:                     # ElevenLabs: per-character timings
             words += words_from_alignment(al, t)

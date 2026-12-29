@@ -1,4 +1,5 @@
-import datetime as dt, subprocess, tempfile, unittest
+import base64, datetime as dt, io, json, subprocess, tempfile, threading, unittest, wave
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 import numpy as np
 from shorts import content, render, schedule, voice
@@ -57,6 +58,36 @@ class Tests(unittest.TestCase):
         got = voice.azure_words([("Hi", 0, 0.3, False), ("?", 0.3, 0.3, True)], "Hi?", 0.5)
         self.assertEqual(got, [("Hi?", 0, 0.3)])
         self.assertEqual(len(voice.azure_words([], "one two", 1.0)), 2)
+
+    def test_gemini_voice(self):
+        wav = io.BytesIO()
+        with wave.open(wav, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(24000); w.writeframes(bytes(48000))
+        part = {"inlineData": {"mimeType": "audio/wav", "data": base64.b64encode(wav.getvalue()).decode()}}
+        calls = []
+
+        class Server(BaseHTTPRequestHandler):
+            def do_POST(s):
+                s.rfile.read(int(s.headers["Content-Length"]))
+                calls.append(s.path)
+                code = 429 if len(calls) == 1 else 200
+                out = {"candidates": [{"content": {"parts": [part]}}]} if code == 200 else {"error": {"code": code}}
+                data = json.dumps(out).encode()
+                s.send_response(code); s.send_header("Content-Type", "application/json")
+                s.send_header("Content-Length", str(len(data))); s.end_headers(); s.wfile.write(data)
+            def log_message(s, *a): pass
+
+        server = HTTPServer(("127.0.0.1", 0), Server)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            speak = voice.gemini("x", "Kore", pause=0,
+                                 http_options={"base_url": f"http://127.0.0.1:{server.server_port}"})
+            pcm, words = speak("one two")
+        finally:
+            server.shutdown(); server.server_close()
+        self.assertAlmostEqual(len(pcm) / voice.SR, 1.0, places=1)
+        self.assertEqual([w for w, _, _ in words], ["one", "two"])
+        self.assertEqual(len(calls), 2)
 
     def test_captions_stop_at_pauses(self):
         words = [("a", 0.0, 0.4), ("b", 0.4, 0.8), ("c", 3.2, 3.6)]
