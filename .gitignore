@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+out/
+queue/
+.env
+*token*.json
+client_secrets.json
+create_repo.ps1
