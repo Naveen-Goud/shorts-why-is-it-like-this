@@ -5,7 +5,7 @@ from shorts import config, content, render, voice
 from shorts.store import ReleaseStore
 
 def make_speaker():
-    if provider = config.env("TTS_PROVIDER", "gemini")
+    provider = config.env("TTS_PROVIDER", "gemini")
     if provider == "elevenlabs":
         model = config.env("ELEVENLABS_MODEL_ID", "eleven_v3" if config.LANG == "te" else "eleven_multilingual_v2")
         return voice.elevenlabs(os.environ["ELEVENLABS_API_KEY"],
