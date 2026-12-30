@@ -4,8 +4,9 @@ import base64, datetime as dt, json, os
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
+from googleapiclient.errors import HttpError
 from googleapiclient.http import MediaFileUpload
-from shorts import schedule
+from shorts import config, schedule
 from shorts.store import ReleaseStore
 
 def youtube():
@@ -14,13 +15,24 @@ def youtube():
     creds.refresh(Request())
     return build("youtube", "v3", credentials=creds)
 
-def body(m, publish_at):
+def metadata(m):
+    """Episode tags first, then series tags, within YouTube's limit; at most 5 hashtags."""
     tags, size = [], 0
-    for t in m.get("tags", []):
-        if size + len(t) < 450:
-            tags.append(t.lstrip("#")); size += len(t) + 3
+    for t in [*m.get("tags", []), *config.BASE_TAGS]:
+        t = str(t).lstrip("#").replace("<", "").replace(">", "").strip()
+        if t and t.lower() not in (x.lower() for x in tags) and size + len(t) + 3 <= 450:
+            tags.append(t); size += len(t) + 3
+    hashtags = []
+    for h in ["#shorts", *m.get("hashtags", []), *config.BASE_HASHTAGS]:
+        h = "#" + str(h).lstrip("#").replace(" ", "")
+        if len(h) > 1 and h.lower() not in (x.lower() for x in hashtags):
+            hashtags.append(h)
+    return tags, hashtags[:5]
+
+def body(m, publish_at):
+    tags, hashtags = metadata(m)
     sources = ", ".join(m.get("sources", [])[:5])
-    text = f"{m['description']}\n\nSources: {sources}\n\n{' '.join(m.get('hashtags', ['#shorts']))}"
+    text = f"{m['description']}\n\nSources: {sources}\n\n{config.MENTIONS}\n{' '.join(hashtags)}"
     return {"snippet": {"title": m["title"][:100].replace("<", "").replace(">", ""),
                         "description": text[:4900].replace("<", "").replace(">", ""),
                         "tags": tags, "categoryId": "27", "defaultLanguage": m["lang"]},
@@ -37,8 +49,13 @@ def run(store, yt, now):
         d = store.download(m["tag"], f"queue/{m['tag']}")
         # Mark first: if a run dies mid-upload, the episode is not uploaded twice.
         m.update(status="uploading", publish_at=slot); store.update(m)
-        res = yt.videos().insert(part="snippet,status", body=body(m, slot),
-                                 media_body=MediaFileUpload(str(d / "video.mp4"), mimetype="video/mp4", resumable=True)).execute()
+        try:
+            res = yt.videos().insert(part="snippet,status", body=body(m, slot),
+                                     media_body=MediaFileUpload(str(d / "video.mp4"), mimetype="video/mp4", resumable=True)).execute()
+        except HttpError as e:
+            if e.resp.status < 500:  # refused (quota, auth, bad data): nothing was created, so retry later
+                m.update(status="queued", publish_at=None); store.update(m)
+            raise
         m.update(status="scheduled", youtube_id=res["id"]); store.update(m)
         optional("thumbnail", yt.thumbnails().set(videoId=res["id"], media_body=MediaFileUpload(str(d / "thumbnail.jpg"))))
         optional("caption track", yt.captions().insert(

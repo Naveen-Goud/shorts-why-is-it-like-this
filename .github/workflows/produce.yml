@@ -6,11 +6,11 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: produce
+  group: youtube-queue   # shared with publish.yml so a video is never uploaded twice
 jobs:
   produce:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -19,6 +19,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-dejavu-core fonts-noto-core libfribidi0 libasound2t64
           pip install -r requirements.txt
+          python -m playwright install --with-deps chromium
       - run: python produce.py
         env:
           GH_TOKEN: ${{ github.token }}
@@ -32,5 +33,15 @@ jobs:
           AZURE_VOICE: ${{ vars.AZURE_VOICE }}
           GEMINI_VOICE: ${{ vars.GEMINI_VOICE }}
           TTS_PROVIDER: ${{ vars.TTS_PROVIDER }}
+          RENDER_STYLE: ${{ vars.RENDER_STYLE }}
           CHANNEL_LANG: ${{ vars.CHANNEL_LANG }}
           MAX_QUEUE: ${{ vars.MAX_QUEUE }}
+      - name: Schedule queued videos on YouTube
+        if: always()
+        run: python publish.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          YOUTUBE_TOKEN_B64: ${{ secrets.YOUTUBE_TOKEN_B64 }}
+          MENTIONS: ${{ vars.MENTIONS }}
+          PUBLISH_TIMES: ${{ vars.PUBLISH_TIMES }}
+          MIN_LEAD_HOURS: ${{ vars.MIN_LEAD_HOURS }}

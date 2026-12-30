@@ -1,12 +1,12 @@
 name: Schedule uploads
 on:
   schedule:
-    - cron: '43 3,15 * * *'   # fills slots days ahead; YouTube does the exact 6 AM publish
+    - cron: '43 4,10,16,22 * * *'   # backup; fills slots days ahead, YouTube publishes on time
   workflow_dispatch:
 permissions:
   contents: write
 concurrency:
-  group: publish
+  group: youtube-queue
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -20,6 +20,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           YOUTUBE_TOKEN_B64: ${{ secrets.YOUTUBE_TOKEN_B64 }}
-          ANCHOR_DATE: ${{ vars.ANCHOR_DATE }}
-          GAP_DAYS: ${{ vars.GAP_DAYS }}
-          VIDEOS_PER_SLOT: ${{ vars.VIDEOS_PER_SLOT }}
+          MENTIONS: ${{ vars.MENTIONS }}
+          PUBLISH_TIMES: ${{ vars.PUBLISH_TIMES }}
+          MIN_LEAD_HOURS: ${{ vars.MIN_LEAD_HOURS }}

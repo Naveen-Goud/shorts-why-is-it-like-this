@@ -45,6 +45,10 @@ def validate(ep):
     words = sum(len(ep[k].split()) for k in ("hook", "guess", "reveal", "loop"))
     if not 45 <= words <= 120:
         raise ValueError(f"script has {words} words")
+    if len(ep["hook"].split()) > 14:
+        raise ValueError("hook is too long")
+    if ep["hook"].strip().lower().startswith("did you know"):
+        raise ValueError("weak hook")
     if ep["prop"] not in config.PROPS:
         ep["prop"] = "object"
     return ep
@@ -56,9 +60,22 @@ def new_episode(api_key, past_subjects, lang=config.LANG, tries=4):
 explains a design choice people in India see every day (railways, roads, buildings, money, household things).
 Use Google Search. Only pick a fact that an official or reputable source states clearly. Skip myths and disputes.
 Do not reuse any of these subjects: {json.dumps(past_subjects[-300:])}
-Write spoken text in {LANG_NAME[lang]}. Total spoken words 65-95. No stage directions.
+Write spoken text in {LANG_NAME[lang]}. Total spoken words 60-85. No stage directions.
+Tell it as a tiny drama with feeling, not a lecture:
+- hook: at most 12 words. Drop "you" into a tense moment about something they have seen. No "Did you know" or greeting.
+  Draft three hooks and keep the strongest.
+- guess: "imagine" the viewer in the scene where it matters (a night platform, a rainy road), raise the stakes,
+  then dare them to choose between three tempting options.
+- reveal: build one beat of suspense, give the twist, then who it protects or what it saves, so the viewer feels relief,
+  worry, pride or surprise. Short sentences with pauses marked by full stops.
+- loop: an emotional last line that sends them back to the opening, and may ask them to comment who they would tell.
+The drama comes from true stakes. Imagined scenes must be clearly framed with "imagine". Never invent accidents,
+people, numbers or history, and no fear or outrage bait.
+- title: under 70 characters, curious and emotional, truthful to the video.
+- tags: 12 search phrases people would really type about this subject.
+- hashtags: "#shorts" plus 3 about this subject.
 Reply with JSON only:
-{{"subject":"short english id of the object and question","title":"under 80 characters","header":"2-5 word on-screen headline",
+{{"subject":"short english id of the object and question","title":"under 70 characters","header":"2-5 word on-screen headline",
 "hook":"the question","guess":"invites a guess and reads the three options","options":["max 4 words","...","..."],
 "answer_index":0,"reveal":"the real reason, 2-3 sentences","loop":"one line leading back to the question",
 "prop":"one of {config.PROPS}","prop_label":"max 3 words shown on the drawing",

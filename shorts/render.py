@@ -1,10 +1,11 @@
-import math, random, subprocess, wave, zlib
+import math, os, random, subprocess, wave, zlib
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
-from . import voice
+from . import render3d, voice
 
 W, H, FPS = 1080, 1920, 30
+FPS_3D = 24  # keeps 3D render time reasonable on a CI runner
 INK, WHITE, YELLOW, GREEN, RED = (30, 24, 40), (255, 255, 255), (255, 208, 40), (46, 170, 90), (214, 62, 62)
 SKIES = [((110, 190, 255), (210, 238, 255)), ((255, 160, 110), (255, 226, 180)),
          ((120, 110, 220), (215, 200, 255)), ((60, 180, 170), (200, 245, 225))]
@@ -186,6 +187,32 @@ def srt(words):
     chunks = group(words, 6)
     return "".join(f"{i}\n{ts(c[0][1])} --> {ts(c[-1][2])}\n{' '.join(w for w, _, _ in c)}\n\n" for i, c in enumerate(chunks, 1))
 
+def encode(out, duration, input_args, frames, fps=FPS):
+    mp4 = out / "video.mp4"
+    ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", *input_args, "-r", str(fps), "-i", "pipe:0",
+                           "-i", str(out / "audio.wav"), "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
+                           "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "48000",
+                           "-shortest", "-movflags", "+faststart", str(mp4)], stdin=subprocess.PIPE)
+    for i in range(int(duration * fps)):
+        ff.stdin.write(frames(i / fps))
+    ff.stdin.close()
+    if ff.wait():
+        raise RuntimeError("ffmpeg failed")
+    return mp4
+
+def video_3d(ep, segs, words, out, duration):
+    with render3d.open_scene(ep, segs, group(words, 4), words) as frame:
+        mp4 = encode(out, duration, ["-f", "image2pipe", "-c:v", "mjpeg"], frame, FPS_3D)
+        render3d.as_image(frame(min(1.5, duration))).save(out / "thumbnail.jpg", quality=90)
+    return mp4
+
+def video_2d(ep, segs, words, out, duration):
+    scene = Scene(ep, segs, words)
+    mp4 = encode(out, duration, ["-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}"],
+                 lambda t: scene.frame(t).tobytes())
+    scene.frame(min(1.0, duration)).save(out / "thumbnail.jpg", quality=90)
+    return mp4
+
 def render(ep, speak, out_dir):
     out = Path(out_dir); out.mkdir(parents=True, exist_ok=True)
     audio, segs, words = voice.narrate(ep, speak)
@@ -195,17 +222,15 @@ def render(ep, speak, out_dir):
     with wave.open(str(out / "audio.wav"), "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(voice.SR)
         w.writeframes((voice.mix(audio, segs) * 32767).astype(np.int16).tobytes())
-    scene, mp4 = Scene(ep, segs, words), out / "video.mp4"
-    ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
-                           "-r", str(FPS), "-i", "pipe:0", "-i", str(out / "audio.wav"), "-c:v", "libx264",
-                           "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", "-af", "loudnorm=I=-14:TP=-1.5",
-                           "-c:a", "aac", "-ar", "48000", "-shortest", "-movflags", "+faststart", str(mp4)],
-                          stdin=subprocess.PIPE)
-    for i in range(int(duration * FPS)):
-        ff.stdin.write(scene.frame(i / FPS).tobytes())
-    ff.stdin.close()
-    if ff.wait():
-        raise RuntimeError("ffmpeg failed")
-    scene.frame(min(1.0, duration)).save(out / "thumbnail.jpg", quality=90)
+    if os.getenv("RENDER_STYLE") == "2d":
+        mp4 = video_2d(ep, segs, words, out, duration)
+    else:
+        try:
+            mp4 = video_3d(ep, segs, words, out, duration)
+        except Exception as e:  # a browser problem should not cost the day's video
+            if os.getenv("RENDER_STRICT"):
+                raise
+            print(f"[render] 3D failed, using 2D: {e}")
+            mp4 = video_2d(ep, segs, words, out, duration)
     (out / "captions.srt").write_text(srt(words), encoding="utf-8")
     return [mp4, out / "thumbnail.jpg", out / "captions.srt"], duration

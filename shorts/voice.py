@@ -127,22 +127,11 @@ def narrate(episode, speak):
         t += dur + gap
     return np.concatenate(audio), segs, words
 
+def rms(x):
+    return float(np.sqrt(np.mean(np.square(x)))) if len(x) else 0.0
+
 def mix(voice, segs):
-    """Adds a soft music bed, countdown ticks and a reveal chime."""
-    out = voice.copy()
-    n, t = len(out), np.arange(len(out)) / SR
-    chords = [(220, 277, 330), (196, 247, 294), (175, 220, 262), (196, 247, 294)]
-    for i in range(0, n, SR * 2):
-        for f in chords[(i // (SR * 2)) % 4]:
-            seg = t[i:i + SR * 2]
-            out[i:i + len(seg)] += 0.012 * np.sin(2 * np.pi * f * seg) * np.sin(np.pi * np.linspace(0, 1, len(seg)))
-    def tone(at, freq, length, vol):
-        i = int(at * SR)
-        x = np.arange(min(int(length * SR), n - i)) / SR
-        out[i:i + len(x)] += vol * np.sin(2 * np.pi * freq * x) * np.exp(-6 * x / length)
-    _, gend, gpause = segs["guess"]
-    for k in range(int(gpause - gend) + 1):
-        tone(gend + k, 880, 0.12, 0.2)
-    for j, f in enumerate((660, 880, 1320)):
-        tone(segs["reveal"][0] + j * 0.09, f, 0.5, 0.15)
-    return np.clip(out, -1, 1).astype(np.float32)
+    """Voice only: no music or effects, just one fixed gain to full volume."""
+    if rms(voice[np.abs(voice) > 0.01]) < 0.01:
+        raise ValueError("voiceover is silent; not making a video without a voice")
+    return (voice * (0.95 / np.max(np.abs(voice)))).astype(np.float32)
