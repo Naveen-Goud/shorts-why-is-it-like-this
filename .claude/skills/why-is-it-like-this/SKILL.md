@@ -17,7 +17,7 @@ Format: hook question, three options, countdown, reveal, loop line. 25-45 second
 | Queue | `shorts/store.py` | One GitHub release per episode |
 | Schedule and upload | `shorts/schedule.py`, `publish.py` | Private upload with `publishAt` |
 
-`produce.py` runs 4 times a day. `publish.py` runs twice a day and fills slots: every 2 days, 06:00 IST.
+`produce.py` runs up to 4 times a day (pausing while 4 videos wait), then `publish.py` schedules them: daily at 06:00 and 16:00 IST, at least 24 hours ahead. `publish.yml` is the backup run.
 
 ## 3D visual standard
 Apply this to every visual change.

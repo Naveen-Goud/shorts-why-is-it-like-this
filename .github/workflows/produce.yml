@@ -6,7 +6,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: produce
+  group: youtube-queue   # shared with publish.yml so a video is never uploaded twice
 jobs:
   produce:
     runs-on: ubuntu-latest
@@ -36,3 +36,11 @@ jobs:
           RENDER_STYLE: ${{ vars.RENDER_STYLE }}
           CHANNEL_LANG: ${{ vars.CHANNEL_LANG }}
           MAX_QUEUE: ${{ vars.MAX_QUEUE }}
+      - name: Schedule queued videos on YouTube
+        if: always()
+        run: python publish.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          YOUTUBE_TOKEN_B64: ${{ secrets.YOUTUBE_TOKEN_B64 }}
+          PUBLISH_TIMES: ${{ vars.PUBLISH_TIMES }}
+          MIN_LEAD_HOURS: ${{ vars.MIN_LEAD_HOURS }}

@@ -2,24 +2,21 @@ import datetime as dt
 from . import config
 
 def upcoming_slots(now):
-    """Publish times (UTC) on every GAP_DAYS-th day from ANCHOR_DATE, within the lookahead window."""
-    day = dt.date.fromisoformat(config.ANCHOR_DATE)
+    """Daily publish times (UTC) between MIN_LEAD_HOURS and LOOKAHEAD_DAYS from now."""
+    times = sorted(dt.time.fromisoformat(t.strip()) for t in config.PUBLISH_TIMES.split(","))
+    first, last = now + dt.timedelta(hours=config.MIN_LEAD_HOURS), now + dt.timedelta(days=config.LOOKAHEAD_DAYS)
+    today = now.astimezone(config.TZ).date()
     out = []
-    while True:
-        t = dt.datetime.combine(day, dt.time(config.PUBLISH_HOUR), config.TZ).astimezone(dt.timezone.utc)
-        if t > now + dt.timedelta(days=config.LOOKAHEAD_DAYS):
-            return out
-        if t > now + dt.timedelta(minutes=30):
-            out.append(t.strftime("%Y-%m-%dT%H:%M:%SZ"))
-        day += dt.timedelta(days=config.GAP_DAYS)
+    for n in range(config.LOOKAHEAD_DAYS + 1):
+        for at in times:
+            t = dt.datetime.combine(today + dt.timedelta(days=n), at, config.TZ).astimezone(dt.timezone.utc)
+            if first <= t <= last:
+                out.append(t.strftime("%Y-%m-%dT%H:%M:%SZ"))
+    return out
 
 def plan(items, now):
-    """Pairs queued episodes (oldest first) with empty slots."""
+    """Pairs queued episodes (oldest first) with empty slots, one video per slot."""
     queued = [m for m in items if m["status"] == "queued"]
-    pairs = []
-    for slot in upcoming_slots(now):
-        taken = sum(m.get("publish_at") == slot and m["status"] in ("uploading", "scheduled") for m in items)
-        for _ in range(config.VIDEOS_PER_SLOT - taken):
-            if queued:
-                pairs.append((queued.pop(0), slot))
-    return pairs
+    taken = {m.get("publish_at") for m in items if m["status"] in ("uploading", "scheduled")}
+    free = [s for s in upcoming_slots(now) if s not in taken]
+    return list(zip(queued, free))

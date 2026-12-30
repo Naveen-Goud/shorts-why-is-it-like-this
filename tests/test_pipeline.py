@@ -1,7 +1,9 @@
 import base64, datetime as dt, io, json, subprocess, tempfile, threading, unittest, wave
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from unittest import mock
 import numpy as np
+from googleapiclient.errors import HttpError
 from shorts import content, render, schedule, voice
 import publish
 
@@ -44,20 +46,41 @@ class Tests(unittest.TestCase):
     def test_episode_valid(self):
         content.validate(dict(EP))
 
-    def test_publishes_6am_ist_every_2_days_without_duplicates(self):
-        now = dt.datetime(2026, 12, 30, 12, tzinfo=dt.timezone.utc)
-        store = MemoryStore([{**EP, "tag": f"ep-{i}", "status": "queued"} for i in range(5)])
+    def test_two_a_day_with_one_day_lead_and_no_duplicates(self):
+        now = dt.datetime(2026, 12, 30, 6, tzinfo=dt.timezone.utc)  # 11:30 IST
+        store = MemoryStore([{**EP, "tag": f"ep-{i}", "status": "queued"} for i in range(8)])
         yt = FakeYT()
         publish.run(store, yt, now)
         publish.run(store, yt, now)
-        publish.run(store, yt, now + dt.timedelta(days=2))
-        self.assertEqual([b["status"]["publishAt"] for b in yt.bodies],
-                         ["2026-12-31T00:30:00Z", "2027-01-02T00:30:00Z", "2027-01-04T00:30:00Z"])
+        self.assertEqual([b["status"]["publishAt"] for b in yt.bodies], [
+            "2026-12-31T10:30:00Z",                          # 31 Dec 16:00 IST
+            "2027-01-01T00:30:00Z", "2027-01-01T10:30:00Z",  # 06:00 and 16:00 IST
+            "2027-01-02T00:30:00Z", "2027-01-02T10:30:00Z",
+            "2027-01-03T00:30:00Z"])
+        publish.run(store, yt, now + dt.timedelta(days=1))
+        times = [b["status"]["publishAt"] for b in yt.bodies]
+        self.assertEqual(len(times), 8)
+        self.assertEqual(len(set(times)), 8)
+        self.assertTrue(all(b["status"]["privacyStatus"] == "private" for b in yt.bodies))
+
+    def test_refused_upload_goes_back_to_queue(self):
+        class Refused(FakeYT):
+            def execute(self):
+                raise HttpError(mock.Mock(status=403, reason="quota"), b"{}")
+        store = MemoryStore([{**EP, "tag": "ep-0", "status": "queued"}])
+        with self.assertRaises(HttpError):
+            publish.run(store, Refused(), dt.datetime(2026, 12, 30, tzinfo=dt.timezone.utc))
+        self.assertEqual(store.items[0]["status"], "queued")
 
     def test_azure_word_timings(self):
         got = voice.azure_words([("Hi", 0, 0.3, False), ("?", 0.3, 0.3, True)], "Hi?", 0.5)
         self.assertEqual(got, [("Hi?", 0, 0.3)])
         self.assertEqual(len(voice.azure_words([], "one two", 1.0)), 2)
+
+    def test_modules_compile(self):
+        root = Path(__file__).resolve().parents[1]
+        for f in [*root.glob("*.py"), *root.glob("shorts/*.py")]:
+            compile(f.read_text(encoding="utf-8"), str(f), "exec")
 
     def test_gemini_voice(self):
         wav = io.BytesIO()

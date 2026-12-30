@@ -4,6 +4,7 @@ import base64, datetime as dt, json, os
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
+from googleapiclient.errors import HttpError
 from googleapiclient.http import MediaFileUpload
 from shorts import schedule
 from shorts.store import ReleaseStore
@@ -37,8 +38,13 @@ def run(store, yt, now):
         d = store.download(m["tag"], f"queue/{m['tag']}")
         # Mark first: if a run dies mid-upload, the episode is not uploaded twice.
         m.update(status="uploading", publish_at=slot); store.update(m)
-        res = yt.videos().insert(part="snippet,status", body=body(m, slot),
-                                 media_body=MediaFileUpload(str(d / "video.mp4"), mimetype="video/mp4", resumable=True)).execute()
+        try:
+            res = yt.videos().insert(part="snippet,status", body=body(m, slot),
+                                     media_body=MediaFileUpload(str(d / "video.mp4"), mimetype="video/mp4", resumable=True)).execute()
+        except HttpError as e:
+            if e.resp.status < 500:  # refused (quota, auth, bad data): nothing was created, so retry later
+                m.update(status="queued", publish_at=None); store.update(m)
+            raise
         m.update(status="scheduled", youtube_id=res["id"]); store.update(m)
         optional("thumbnail", yt.thumbnails().set(videoId=res["id"], media_body=MediaFileUpload(str(d / "thumbnail.jpg"))))
         optional("caption track", yt.captions().insert(

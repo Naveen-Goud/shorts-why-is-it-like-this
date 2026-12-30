@@ -1,25 +1,22 @@
 # Why Is It Like This?
 
-Automated Shorts: 4 videos produced a day, 1 published every 2 days at 06:00 IST.
+Automated Shorts: published every day at 06:00 and 16:00 IST, uploaded at least 24 hours ahead as private.
 
 ## Secrets (Settings -> Secrets and variables -> Actions)
 `GEMINI_API_KEY` (script and voice),
 `YOUTUBE_TOKEN_B64` (base64 of the token JSON; use a token for the NEW channel).
 
 ## Variables (optional)
-`GEMINI_VOICE` (default Kore), `TTS_PROVIDER` (gemini/azure/elevenlabs; Azure needs the `AZURE_SPEECH_KEY` secret;
-ElevenLabs needs its `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID_EN`/`_TE` secrets),
-`CHANNEL_LANG` (en/te), `ANCHOR_DATE` (first publish date, default 2026-12-31), `GAP_DAYS` (2),
-`VIDEOS_PER_SLOT` (1), `MAX_QUEUE` (0 = no limit), `GEMINI_MODEL`.
+`PUBLISH_TIMES` (06:00,16:00), `MIN_LEAD_HOURS` (24), `MAX_QUEUE` (4; 0 = no limit), `CHANNEL_LANG` (en/te),
+`GEMINI_MODEL`, `GEMINI_VOICE`, `TTS_PROVIDER` (gemini/azure/elevenlabs, with that provider's secrets).
 
 ## How timing works
-Uploads are private with `publishAt`, so YouTube releases them at 06:00. GitHub's own cron can run late,
-which is why the upload happens up to 3 days ahead. Scheduled workflows run only from `main`.
+Creation runs up to 4 times a day and pauses while 4 videos are waiting. Each run then uploads waiting videos as
+private with `publishAt`, filling slots up to 4 days ahead. YouTube publishes at that time, so a late GitHub run
+does not move it. Review videos in YouTube Studio during the lead time. Scheduled workflows run only from `main`.
 
 ## Limits to know
-- Gemini TTS uses 4 requests per video (16 a day). Check the daily limit in AI Studio.
-- Gemini gives no word timings, so captions are estimated.
-- 4 a day in, 1 every 2 days out: the queue grows by about 105 videos a month. Set `MAX_QUEUE` to cap cost.
-- Videos wait as GitHub release files (private if the repo is private).
-- YouTube locks API uploads as private for unaudited API projects.
-- Watch queued videos before they publish; automated fact-checks can miss errors.
+- YouTube keeps API uploads private for unaudited API projects, even with `publishAt`. Test one video first.
+- GitHub may disable schedules in a public repo after 60 days without repository activity.
+- Videos wait as GitHub release files (private only if the repo is private).
+- Gemini TTS has daily limits and gives no word timings, so captions are estimated.
