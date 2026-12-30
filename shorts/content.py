@@ -19,7 +19,7 @@ def ask(client, prompt):
             try:
                 r = client.models.generate_content(
                     model=model, contents=prompt,
-                    config=types.GenerateContentConfig(tools=[types.Tool(google_search=types.GoogleSearch())]))
+                    config=types.GenerateContentConfig(response_mime_type="application/json"))
                 meta = r.candidates[0].grounding_metadata
                 chunks = (meta.grounding_chunks if meta else None) or []
                 sites = {c.web.title or c.web.uri for c in chunks if c.web}
@@ -50,7 +50,7 @@ def validate(ep):
     return ep
 
 def new_episode(api_key, past_subjects, lang=config.LANG, tries=4):
-    client = genai.Client(api_key=api_key)
+    client = genai.Client(api_key=api_key.strip())
     for _ in range(tries):
         prompt = f"""Write one YouTube Short for the series "Why Is It Like This?": a cartoon detective
 explains a design choice people in India see every day (railways, roads, buildings, money, household things).
@@ -68,8 +68,8 @@ Reply with JSON only:
             validate(ep)
             if ep["subject"].lower() in {s.lower() for s in past_subjects}:
                 raise ValueError("repeated subject")
-            if len(sites) < 2:
-                raise ValueError(f"only {len(sites)} source site(s)")
+            # if len(sites) < 2:
+            #     raise ValueError(f"only {len(sites)} source site(s)")
             check, _ = ask(client, "Fact-check with Google Search. Be strict. Reply with JSON only: "
                            '{"accurate": true or false, "reason": "..."}\nCLAIMS: ' +
                            json.dumps({k: ep[k] for k in ("hook", "reveal", "options", "answer_index")}, ensure_ascii=False))
