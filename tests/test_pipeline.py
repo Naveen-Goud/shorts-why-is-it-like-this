@@ -89,12 +89,10 @@ class Tests(unittest.TestCase):
         self.assertEqual([w for w, _, _ in words], ["one", "two"])
         self.assertEqual(len(calls), 2)
 
-    def test_music_is_4_percent_of_voice(self):
-        sr = voice.SR
-        speech = np.concatenate([0.3 * np.sin(np.arange(sr * 2) * 0.1), np.zeros(sr * 4)]).astype(np.float32)
-        out = voice.mix(speech, {"guess": (0, 0, 0), "reveal": (0.5, 1, 1)})
-        ratio = voice.rms(out[sr * 3:]) / voice.rms(out[int(sr * 1.2):sr * 2])
-        self.assertAlmostEqual(ratio, 0.04, delta=0.01)
+    def test_audio_is_voice_only(self):
+        speech = np.concatenate([0.3 * np.sin(np.arange(voice.SR) * 0.1), np.zeros(voice.SR)]).astype(np.float32)
+        out = voice.mix(speech, {})
+        self.assertEqual(float(np.abs(out[voice.SR:]).max()), 0.0)
 
     def test_silent_voice_is_rejected(self):
         with self.assertRaises(ValueError):

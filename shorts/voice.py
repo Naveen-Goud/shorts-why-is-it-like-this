@@ -127,34 +127,11 @@ def narrate(episode, speak):
         t += dur + gap
     return np.concatenate(audio), segs, words
 
-MUSIC_LEVEL = 0.04    # music loudness as a share of the voice
-EFFECT_LEVEL = 0.5    # countdown ticks and reveal chime, also relative to the voice
-
 def rms(x):
     return float(np.sqrt(np.mean(np.square(x)))) if len(x) else 0.0
 
 def mix(voice, segs):
-    """Voice as recorded, a music bed at 4% of its level, quiet ticks and chime."""
-    level = rms(voice[np.abs(voice) > 0.01])  # speech only, pauses ignored
-    if level < 0.01:
+    """Voice only: no music or effects, just one fixed gain to full volume."""
+    if rms(voice[np.abs(voice) > 0.01]) < 0.01:
         raise ValueError("voiceover is silent; not making a video without a voice")
-    n, t = len(voice), np.arange(len(voice)) / SR
-    bed = np.zeros(n)
-    chords = [(220, 277, 330), (196, 247, 294), (175, 220, 262), (196, 247, 294)]
-    for i in range(0, n, SR * 2):
-        for f in chords[(i // (SR * 2)) % 4]:
-            seg = t[i:i + SR * 2]
-            bed[i:i + len(seg)] += np.sin(2 * np.pi * f * seg) * np.sin(np.pi * np.linspace(0, 1, len(seg)))
-    out = voice + bed * (MUSIC_LEVEL * level / rms(bed))
-
-    def tone(at, freq, length):
-        i = int(at * SR)
-        x = np.arange(min(int(length * SR), n - i)) / SR
-        out[i:i + len(x)] += EFFECT_LEVEL * level * np.sin(2 * np.pi * freq * x) * np.exp(-6 * x / length)
-    _, gend, gpause = segs["guess"]
-    for k in range(int(gpause - gend) + 1):
-        tone(gend + k, 880, 0.12)
-    for j, f in enumerate((660, 880, 1320)):
-        tone(segs["reveal"][0] + j * 0.09, f, 0.3)
-    # One fixed gain for the whole track, so the voice-to-music balance never changes.
-    return (out * (0.95 / np.max(np.abs(out)))).astype(np.float32)
+    return (voice * (0.95 / np.max(np.abs(voice)))).astype(np.float32)

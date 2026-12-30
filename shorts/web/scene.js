@@ -1,6 +1,6 @@
 // Deterministic 3D scene: frame(t) depends only on t and the data given to init().
 const W = 1080, H = 1920;
-let D, renderer, scene, camera, out, g, hero, prop, confetti = [], spin = [];
+let D, renderer, scene, camera, out, g, hero, prop, quiz, confetti = [], spin = [];
 const INK = '#1e1828';
 
 const ease = x => { x = Math.min(Math.max(x, 0), 1) - 1; return 1 + 2.7 * x ** 3 + 1.7 * x * x; };
@@ -113,6 +113,38 @@ function words(text, x, y, size, fill, maxw, stroke = 14) {
   g.fillStyle = fill; g.fillText(text, x, y);
 }
 
+function questionMark() {                                   // floating mystery marker
+  const q = new THREE.Group();
+  const hook = add(q, new THREE.TorusGeometry(0.42, 0.14, 16, 40, Math.PI * 1.45), '#ffd028', 0, 0.45, 0);
+  hook.rotation.z = -Math.PI * 0.45;
+  tube(q, 0.14, 0.14, 0.34, '#ffd028', 0, -0.12, 0); ball(q, 0.18, '#ffd028', 0, -0.55, 0);
+  return q;
+}
+const smooth = x => { x = Math.min(Math.max(x, 0), 1); return x * x * (3 - 2 * x); };
+
+// Shot list: [start, camera xyz, look-at xyz]. Cuts glide over 0.45 s.
+function shots(S) {
+  const close = [[1.2, 3.4, 13], [-0.2, 1.6, 0]], wide = [[0, 4.3, 15], [0, 1.35, 0]];
+  return [
+    [0, ...close], [1.1, ...wide],
+    [S.guess[0], [-2.6, 4.0, 14.5], [0, 1.35, 0]],
+    [S.guess[1], [0.4, 2.8, 11.5], [-0.4, 1.45, 0.8]],          // close on the detective thinking
+    [S.reveal[0], [-0.8, 3.4, 11], [0, 1.75, -0.4]],          // punch in on the answer
+    [S.reveal[0] + 2.4, [2.8, 4.6, 14.5], [0, 1.35, 0]],
+    [S.loop[0], ...close]                                     // ends where it began, so it loops
+  ];
+}
+function aim(t) {
+  const list = shots(D.segs);
+  let i = 0; while (i + 1 < list.length && t >= list[i + 1][0]) i++;
+  const cur = list[i], prev = list[Math.max(i - 1, 0)], k = i ? smooth((t - cur[0]) / 0.45) : 1;
+  const mix = j => cur[j].map((v, n) => prev[j][n] + (v - prev[j][n]) * k);
+  const pos = mix(1), look = mix(2), since = t - D.segs.reveal[0];
+  const shake = since > 0 && since < 0.6 ? 0.18 * (1 - since / 0.6) : 0;
+  camera.position.set(pos[0] + 0.5 * Math.sin(t * 0.4) + shake * Math.sin(t * 61), pos[1] + shake * Math.cos(t * 47), pos[2]);
+  camera.lookAt(...look);
+}
+
 window.init = data => {
   D = data;
   renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -140,6 +172,7 @@ window.init = data => {
   }
   prop = new THREE.Group(); prop.position.z = -0.6; scene.add(prop); (PROPS[D.prop] || PROPS.object)(prop);
   hero = detective(); hero.position.set(-1.1, 0, 3.0); hero.scale.setScalar(0.66); scene.add(hero);
+  quiz = questionMark(); scene.add(quiz);
   const colours = ['#ffd028', '#2eaa5a', '#d63e3e', '#ffffff', '#4aa8ff'];
   for (let i = 0; i < 90; i++) { const c = box(scene, 0.1, 0.16, 0.02, colours[i % 5], 0, -5, 0, 0.005); c.visible = false; c.castShadow = c.receiveShadow = false; confetti.push(c); }
 };
@@ -148,16 +181,21 @@ window.frame = t => {
   const S = D.segs, [hs, he] = S.hook, [gs, ge, gp] = S.guess, [rs] = S.reveal;
   const think = t >= ge && t < gp, happy = t >= rs && t < rs + 2, talking = D.words.some(w => t >= w[1] && t <= w[2]);
   const punch = t >= rs ? Math.max(0, 1 - (t - rs) / 1.2) : 0;
-  const a = 0.22 * Math.sin(t * 0.22), r = 15 - 1.2 * ease(t / 3) - 1.3 * punch;
-  camera.position.set(Math.sin(a) * r, 4.3, Math.cos(a) * r); camera.lookAt(0, 1.35, 0);
-  prop.position.x = (ease(t / 0.8) - 1) * 9; prop.position.y = happy ? Math.abs(Math.sin((t - rs) * 6)) * 0.3 * punch : 0;
+  aim(t);
+  const drop = ease(t / 0.75), land = t > 0.45 && t < 0.95 ? Math.sin((t - 0.45) * Math.PI * 4) * (0.95 - t) * 0.5 : 0;
+  prop.position.x = 0; prop.position.y = (1 - drop) * 7 + (happy ? Math.abs(Math.sin((t - rs) * 6)) * 0.3 * punch : 0);
+  prop.scale.set(1 + land + 0.08 * punch, 1 - land + 0.08 * punch, 1 + land);
+  quiz.visible = t < rs; quiz.position.set(1.1, 3.75 + 0.15 * Math.sin(t * 3), -0.4);
+  quiz.rotation.y = Math.sin(t * 2) * 0.6; quiz.scale.setScalar(ease((t - 0.5) / 0.4) * (think ? 1.2 + 0.12 * Math.sin(t * 10) : 1));
   prop.rotation.y = 0.18 * Math.sin(t * 0.6);
   for (const o of spin) {
     if (o.userData.cloud !== undefined) o.position.x = ((o.userData.cloud + t * 0.3 + 11) % 22) - 11;
     else if (o.userData.lane !== undefined) o.position.z = -6 + ((o.userData.lane + t * 1.6) % 9);
     else if (D.prop === 'train') o.rotation.z = -t * 3; else o.rotation.y = t * 1.2;
   }
-  hero.position.y = happy ? Math.abs(Math.sin(t * 8)) * 0.35 : 0;
+  const walk = smooth(t / 1.3);
+  hero.position.x = -1.1 - 3 * (1 - walk);
+  hero.position.y = happy ? Math.abs(Math.sin(t * 8)) * 0.35 : walk < 1 ? Math.abs(Math.sin(t * 11)) * 0.15 : 0;
   hero.rotation.y = 0.25 + 0.12 * Math.sin(t * 1.3);
   hero.body.scale.y = 1 + 0.02 * Math.sin(t * 3);
   hero.head.rotation.z = think ? 0.18 : 0.05 * Math.sin(t * 2);
@@ -173,7 +211,9 @@ window.frame = t => {
   renderer.render(scene, camera);
 
   g.drawImage(renderer.domElement, 0, 0, W, H);             // crisp 2D overlay
-  words(D.header, 540, 210 + 6 * Math.sin(t * 2), 96, '#ffd028', 960, 20);
+  if (t >= rs && t < rs + 0.3) { g.fillStyle = `rgba(255,255,255,${0.75 * (1 - (t - rs) / 0.3)})`; g.fillRect(0, 0, W, H); }
+  g.save(); g.translate(540, 210 + 6 * Math.sin(t * 2)); const pop = 0.4 + 0.6 * ease(t / 0.45); g.scale(pop, pop);
+  words(D.header, 0, 0, 96, '#ffd028', 960, 20); g.restore();
   if (t >= gs) D.options.forEach((opt, i) => {
     const p = ease((t - gs - i * (ge - gs) / 4) / 0.35); if (p <= 0) return;
     const right = i === D.answer, x = 650 + (1 - p) * 800, y = 1340 + i * 118;
@@ -193,8 +233,12 @@ window.frame = t => {
     if (t < chunk[0][1] || t >= Math.min(next, chunk[chunk.length - 1][2] + 0.6)) return;
     let size = 70; const total = () => chunk.reduce((s, w) => s + g.measureText(w[0] + ' ').width, 0);
     fit(g, chunk.map(w => w[0]).join(' '), size, 950);
-    let x = 540 - total() / 2; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 16; g.strokeStyle = INK;
-    for (const w of chunk) { g.strokeText(w[0], x, 1705); g.fillStyle = t >= w[1] ? '#ffd028' : '#fff'; g.fillText(w[0], x, 1705); x += g.measureText(w[0] + ' ').width; }
+    let x = 540 - total() / 2; g.textAlign = 'left'; g.textBaseline = 'middle'; g.lineWidth = 16; g.strokeStyle = INK; g.lineJoin = 'round';
+    for (const w of chunk) {
+      const width = g.measureText(w[0] + ' ').width, now = t >= w[1] && t < w[2];
+      const y = 1705 - (now ? 14 * Math.sin(Math.PI * (t - w[1]) / (w[2] - w[1])) : 0);   // spoken word hops
+      g.strokeText(w[0], x, y); g.fillStyle = t >= w[1] ? '#ffd028' : '#fff'; g.fillText(w[0], x, y); x += width;
+    }
   });
   return out.toDataURL('image/jpeg', 0.92);
 };

@@ -24,6 +24,7 @@ Apply this to every visual change.
 - **Depth:** foreground detective, midground prop, background trees and clouds. No flat shapes standing in for objects.
 - **Light:** one shadow-casting sun plus hemisphere fill; toon shading; rounded (bevelled) edges.
 - **Motion:** the camera always moves a little and pushes in at the reveal; nothing on screen is frozen for over a second.
+- **Shots:** close open, wide quiz, close-up during the countdown, punch-in on the reveal, return to the opening view.
 - **Hook:** the prop is moving in the first second and the headline is readable at once.
 - **Safe area:** headline near y 210, cards and captions between y 1280 and 1750. Keep the prop clear of both.
 - **Deterministic:** `frame(t)` depends only on `t` and the episode data. No `Math.random`, timers or network.
@@ -31,9 +32,13 @@ Apply this to every visual change.
 - **Budget:** 24 fps; a 40 s video must render on a 2-core runner well within the job timeout.
 
 ## Sound
-- The voice is primary and is never processed. Music stays at 4% of the voice level (`MUSIC_LEVEL` in `voice.py`).
-- No dynamic loudness filters: they raise the music during pauses.
-- A silent voiceover fails the run.
+Voice only: no music or sound effects. A silent voiceover fails the run.
+
+## Script standard
+- Hook in 12 words or fewer, speaking to "you", with a tension. No "Did you know" or greetings.
+- Tempting wrong options; a reveal that opens with the twist and gives one concrete picture.
+- Short spoken sentences, 60-85 words in all. The last line invites a replay.
+- Never trade accuracy for drama.
 
 ## Editorial rules
 - Only facts an official or reputable source states clearly. A wrong reveal costs more than a skipped day.

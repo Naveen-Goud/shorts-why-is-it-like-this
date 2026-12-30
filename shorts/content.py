@@ -45,6 +45,10 @@ def validate(ep):
     words = sum(len(ep[k].split()) for k in ("hook", "guess", "reveal", "loop"))
     if not 45 <= words <= 120:
         raise ValueError(f"script has {words} words")
+    if len(ep["hook"].split()) > 14:
+        raise ValueError("hook is too long")
+    if ep["hook"].strip().lower().startswith("did you know"):
+        raise ValueError("weak hook")
     if ep["prop"] not in config.PROPS:
         ep["prop"] = "object"
     return ep
@@ -56,7 +60,14 @@ def new_episode(api_key, past_subjects, lang=config.LANG, tries=4):
 explains a design choice people in India see every day (railways, roads, buildings, money, household things).
 Use Google Search. Only pick a fact that an official or reputable source states clearly. Skip myths and disputes.
 Do not reuse any of these subjects: {json.dumps(past_subjects[-300:])}
-Write spoken text in {LANG_NAME[lang]}. Total spoken words 65-95. No stage directions.
+Write spoken text in {LANG_NAME[lang]}. Total spoken words 60-85. No stage directions.
+Make it gripping, as one friend telling another a secret:
+- hook: at most 12 words. Put "you" and something the viewer has seen into it, with a surprising tension.
+  Never start with "Did you know", a greeting or the series name. Draft three hooks and keep the strongest.
+- guess: challenge the viewer to pick before the countdown; make the wrong options tempting.
+- reveal: short sentences. Start with the twist, then why, then one concrete picture of what would go wrong without it.
+- loop: a new angle on the opening question, so a replay feels natural; you may ask for a comment in a few words.
+Excitement comes from the true detail. Never exaggerate or invent to make it dramatic.
 Reply with JSON only:
 {{"subject":"short english id of the object and question","title":"under 80 characters","header":"2-5 word on-screen headline",
 "hook":"the question","guess":"invites a guess and reads the three options","options":["max 4 words","...","..."],
