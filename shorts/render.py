@@ -194,7 +194,7 @@ def render(ep, speak, out_dir):
         raise ValueError(f"duration {duration:.1f}s is outside 15-59s")
     with wave.open(str(out / "audio.wav"), "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(voice.SR)
-        w.writeframes((voice.mix(audio, segs, voice.load_track()) * 32767).astype(np.int16).tobytes())
+        w.writeframes((voice.mix(audio, segs) * 32767).astype(np.int16).tobytes())
     scene, mp4 = Scene(ep, segs, words), out / "video.mp4"
     ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
                            "-r", str(FPS), "-i", "pipe:0", "-i", str(out / "audio.wav"), "-c:v", "libx264",

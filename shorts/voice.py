@@ -1,9 +1,7 @@
-import base64, random, subprocess, time
-from pathlib import Path
+import base64, subprocess, time
 import numpy as np, requests
 from google import genai
 from google.genai import errors, types
-from . import config
 
 SR = 44100
 SEGMENTS = ["hook", "guess", "reveal", "loop"]
@@ -129,23 +127,12 @@ def narrate(episode, speak):
         t += dur + gap
     return np.concatenate(audio), segs, words
 
-def load_track():
-    """A random licensed track from MUSIC_DIR, or None."""
-    files = [f for f in Path(config.MUSIC_DIR).glob("*") if f.suffix.lower() in (".mp3", ".wav", ".m4a")]
-    if not files:
-        return None
-    f = random.choice(files)
-    print(f"[music] {f.name}")
-    return decode(f.read_bytes())
-
-def mix(voice, segs, music=None):
-    """Adds background music (your track, else a soft synth bed), countdown ticks and a reveal chime."""
+def mix(voice, segs):
+    """Adds a soft music bed, countdown ticks and a reveal chime."""
     out = voice.copy()
     n, t = len(out), np.arange(len(out)) / SR
     chords = [(220, 277, 330), (196, 247, 294), (175, 220, 262), (196, 247, 294)]
-    if music is not None and len(music):
-        out += config.MUSIC_VOLUME * np.resize(music, n)
-    for i in range(0, n if music is None else 0, SR * 2):
+    for i in range(0, n, SR * 2):
         for f in chords[(i // (SR * 2)) % 4]:
             seg = t[i:i + SR * 2]
             out[i:i + len(seg)] += 0.012 * np.sin(2 * np.pi * f * seg) * np.sin(np.pi * np.linspace(0, 1, len(seg)))

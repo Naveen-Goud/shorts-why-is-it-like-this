@@ -17,10 +17,9 @@ Format: hook question, three options, countdown, reveal, loop line. 25-45 second
 | Queue | `shorts/store.py` | One GitHub release per episode |
 | Schedule and upload | `shorts/schedule.py`, `publish.py` | Private upload with `publishAt` |
 
-`produce.py` runs 4 times a day and, in the default `instant` mode, uploads each video as public (status `published`). The schedule below applies only when `PUBLISH_MODE=scheduled`. `publish.py` runs twice a day and fills slots: every 2 days, 06:00 IST.
+`produce.py` runs up to 4 times a day (pausing while 4 videos wait), then `publish.py` schedules them: daily at 06:00 and 16:00 IST, at least 24 hours ahead. `publish.yml` is the backup run.
 
 ## Editorial rules
-- Music: only tracks licensed to the owner, in `assets/music/`. Never take audio from other videos.
 - Only facts an official or reputable source states clearly. A wrong reveal costs more than a skipped day.
 - No myths, disputed history, religion, politics, health or finance advice, or real people.
 - Vary the object type between episodes (rail, road, building, household, money).
