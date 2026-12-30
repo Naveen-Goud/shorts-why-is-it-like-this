@@ -30,6 +30,11 @@ Apply this to every visual change.
 - **Check:** render frames at the hook, countdown and reveal for every prop, and look at them before shipping.
 - **Budget:** 24 fps; a 40 s video must render on a 2-core runner well within the job timeout.
 
+## Sound
+- The voice is primary and is never processed. Music stays at 4% of the voice level (`MUSIC_LEVEL` in `voice.py`).
+- No dynamic loudness filters: they raise the music during pauses.
+- A silent voiceover fails the run.
+
 ## Editorial rules
 - Only facts an official or reputable source states clearly. A wrong reveal costs more than a skipped day.
 - No myths, disputed history, religion, politics, health or finance advice, or real people.

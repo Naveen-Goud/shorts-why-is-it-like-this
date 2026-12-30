@@ -191,7 +191,7 @@ def encode(out, duration, input_args, frames, fps=FPS):
     mp4 = out / "video.mp4"
     ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", *input_args, "-r", str(fps), "-i", "pipe:0",
                            "-i", str(out / "audio.wav"), "-c:v", "libx264", "-preset", "veryfast", "-crf", "21",
-                           "-pix_fmt", "yuv420p", "-af", "loudnorm=I=-14:TP=-1.5", "-c:a", "aac", "-ar", "48000",
+                           "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "48000",
                            "-shortest", "-movflags", "+faststart", str(mp4)], stdin=subprocess.PIPE)
     for i in range(int(duration * fps)):
         ff.stdin.write(frames(i / fps))
