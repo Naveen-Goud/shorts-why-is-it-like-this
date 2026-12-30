@@ -19,6 +19,7 @@ jobs:
       - run: python publish.py
         env:
           GH_TOKEN: ${{ github.token }}
+          PUBLISH_MODE: ${{ vars.PUBLISH_MODE }}
           YOUTUBE_TOKEN_B64: ${{ secrets.YOUTUBE_TOKEN_B64 }}
           ANCHOR_DATE: ${{ vars.ANCHOR_DATE }}
           GAP_DAYS: ${{ vars.GAP_DAYS }}

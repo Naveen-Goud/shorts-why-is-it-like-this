@@ -22,6 +22,7 @@ jobs:
       - run: python produce.py
         env:
           GH_TOKEN: ${{ github.token }}
+          PUBLISH_MODE: ${{ vars.PUBLISH_MODE }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
@@ -32,5 +33,7 @@ jobs:
           AZURE_VOICE: ${{ vars.AZURE_VOICE }}
           GEMINI_VOICE: ${{ vars.GEMINI_VOICE }}
           TTS_PROVIDER: ${{ vars.TTS_PROVIDER }}
+          YOUTUBE_TOKEN_B64: ${{ secrets.YOUTUBE_TOKEN_B64 }}
+          MUSIC_VOLUME: ${{ vars.MUSIC_VOLUME }}
           CHANNEL_LANG: ${{ vars.CHANNEL_LANG }}
           MAX_QUEUE: ${{ vars.MAX_QUEUE }}

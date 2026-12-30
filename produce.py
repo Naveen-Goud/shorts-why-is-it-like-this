@@ -3,6 +3,7 @@
 import datetime as dt, os, re
 from shorts import config, content, render, voice
 from shorts.store import ReleaseStore
+import publish
 
 def make_speaker():
     provider = config.env("TTS_PROVIDER", "gemini")
@@ -16,6 +17,15 @@ def make_speaker():
     return voice.azure(os.environ["AZURE_SPEECH_KEY"], config.env("AZURE_SPEECH_REGION", "centralindia"),
                        config.env("AZURE_VOICE", default))
 
+def trending_titles(yt):
+    """Most popular videos in India (all lengths; the API has no Shorts-only chart)."""
+    try:
+        r = yt.videos().list(part="snippet", chart="mostPopular", regionCode="IN", maxResults=25).execute()
+        return [i["snippet"]["title"][:100] for i in r["items"]]
+    except Exception as e:
+        print(f"[trends] skipped: {e}")
+        return []
+
 def main():
     store = ReleaseStore()
     items = store.list()
@@ -24,13 +34,18 @@ def main():
     if config.MAX_QUEUE and queued >= config.MAX_QUEUE:
         print("[produce] queue is full; nothing to do")
         return
-    ep = content.new_episode(os.environ["GEMINI_API_KEY"], [m["subject"] for m in items])
+    instant = config.PUBLISH_MODE == "instant"
+    yt = publish.youtube() if os.getenv("YOUTUBE_TOKEN_B64") or instant else None
+    ep = content.new_episode(os.environ["GEMINI_API_KEY"], [m["subject"] for m in items],
+                             trending=trending_titles(yt) if yt else [])
     speak = make_speaker()
     files, duration = render.render(ep, speak, "out")
     slug = re.sub(r"[^a-z0-9]+", "-", ep["subject"].lower()).strip("-")[:40]
     tag = f"ep-{dt.datetime.now(dt.timezone.utc):%Y%m%d%H%M%S}-{slug}"
     store.add(tag, {**ep, "status": "queued", "duration": round(duration, 1)}, files)
     print(f"[produce] queued {tag}")
+    if instant:
+        publish.upload(store, yt, next(m for m in store.list() if m["tag"] == tag))
 
 if __name__ == "__main__":
     main()

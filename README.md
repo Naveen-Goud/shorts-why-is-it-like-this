@@ -1,6 +1,8 @@
 # Why Is It Like This?
 
-Automated Shorts: 4 videos produced a day, 1 published every 2 days at 06:00 IST.
+Automated Shorts: 4 videos a day, each uploaded as public as soon as it is made.
+Set the variable `PUBLISH_MODE=scheduled` to publish 1 every 2 days at 06:00 IST instead.
+Licensed background music goes in `assets/music/`.
 
 ## Secrets (Settings -> Secrets and variables -> Actions)
 `GEMINI_API_KEY` (script and voice),

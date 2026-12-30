@@ -1,9 +1,10 @@
-import base64, datetime as dt, io, json, subprocess, tempfile, threading, unittest, wave
+import base64, datetime as dt, io, json, os, subprocess, tempfile, threading, unittest, wave
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from unittest import mock
 import numpy as np
 from shorts import content, render, schedule, voice
-import publish
+import produce, publish
 
 EP = {"subject": "x mark on last train coach", "title": "Why does the last coach have an X?", "header": "The big X",
       "hook": "Why does the last coach of a train have a big X?",
@@ -58,6 +59,28 @@ class Tests(unittest.TestCase):
         got = voice.azure_words([("Hi", 0, 0.3, False), ("?", 0.3, 0.3, True)], "Hi?", 0.5)
         self.assertEqual(got, [("Hi?", 0, 0.3)])
         self.assertEqual(len(voice.azure_words([], "one two", 1.0)), 2)
+
+    def test_instant_publish_is_public(self):
+        store, yt = MemoryStore([{**EP, "tag": "ep-0", "status": "queued"}]), FakeYT()
+        publish.upload(store, yt, store.list()[0])
+        self.assertEqual(yt.bodies[0]["status"], {"privacyStatus": "public", "selfDeclaredMadeForKids": False})
+        self.assertEqual(store.items[0]["status"], "published")
+
+    def test_music_is_mixed_at_4_percent(self):
+        quiet = np.zeros(voice.SR * 4, np.float32)
+        segs = {"guess": (0, 0.5, 1.0), "reveal": (1.0, 2.0, 2.5)}
+        out = voice.mix(quiet, segs, np.ones(100, np.float32))
+        self.assertAlmostEqual(float(out[-1]), 0.04, places=3)
+
+    def test_every_module_compiles(self):
+        root = Path(__file__).resolve().parents[1]
+        for f in [*root.glob("*.py"), *root.glob("shorts/*.py")]:
+            compile(f.read_text(encoding="utf-8"), str(f), "exec")
+
+    def test_default_voice_is_gemini(self):
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "x"}), mock.patch.object(voice, "gemini") as g:
+            produce.make_speaker()
+        g.assert_called_once_with("x", "Kore")
 
     def test_gemini_voice(self):
         wav = io.BytesIO()
