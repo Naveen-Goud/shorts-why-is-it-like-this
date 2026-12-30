@@ -75,10 +75,13 @@ def azure(key, region, voice_name):
         return pcm, azure_words(events, text, len(pcm) / SR)
     return speak
 
-def gemini(api_key, voice_name, models=("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"),
+def gemini(api_key, voice_name, models=("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts"),
            http_options=None, pause=30):
     """Free-tier friendly: waits out per-minute limits, then tries the lighter model."""
-    client = genai.Client(api_key=api_key, http_options=http_options)
+    client = genai.Client(
+        api_key=api_key.strip(),
+        http_options=http_options or types.HttpOptions(api_version="v1beta"),
+    )
     config = types.GenerateContentConfig(
         response_modalities=["AUDIO"],
         speech_config=types.SpeechConfig(voice_config=types.VoiceConfig(
