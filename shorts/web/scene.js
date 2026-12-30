@@ -1,6 +1,6 @@
 // Deterministic 3D scene: frame(t) depends only on t and the data given to init().
 const W = 1080, H = 1920;
-let D, renderer, scene, camera, out, g, hero, prop, quiz, confetti = [], spin = [];
+let D, renderer, scene, camera, out, g, hero, prop, quiz, fx, confetti = [], spin = [];
 const INK = '#1e1828';
 
 const ease = x => { x = Math.min(Math.max(x, 0), 1) - 1; return 1 + 2.7 * x ** 3 + 1.7 * x * x; };
@@ -89,19 +89,68 @@ const PROPS = {
 function detective() {
   const h = new THREE.Group();
   const body = tube(h, 0.38, 0.62, 1.15, '#96643c', 0, 0.85, 0);
-  for (const x of [-0.25, 0.25]) box(h, 0.3, 0.35, 0.5, '#2b2433', x, 0.18, 0.08);
+  const legs = [-0.25, 0.25].map(x => { const leg = new THREE.Group(); leg.position.set(x, 0.45, 0); h.add(leg); box(leg, 0.3, 0.45, 0.5, '#2b2433', 0, -0.25, 0.08); return leg; });
   const head = new THREE.Group(); head.position.y = 2.0; h.add(head);
   ball(head, 0.66, '#ffcda0', 0, 0, 0);
   tube(head, 0.86, 0.86, 0.08, '#644129', 0, 0.42, 0); tube(head, 0.45, 0.6, 0.45, '#644129', 0, 0.66, 0);
   tube(head, 0.605, 0.605, 0.1, '#d63e3e', 0, 0.52, 0);
   const eyes = [-0.23, 0.23].map(x => { const e = new THREE.Group(); e.position.set(x, 0.08, 0.6); head.add(e); ball(e, 0.15, '#fff', 0, 0, 0); e.pupil = ball(e, 0.07, INK, 0, 0, 0.12); return e; });
+  const brows = [-0.23, 0.23].map(x => box(head, 0.28, 0.07, 0.08, '#3a2418', x, 0.29, 0.68, 0.02));
   const mouth = ball(head, 0.14, '#78202a', 0, -0.27, 0.6);
   const arm = new THREE.Group(); arm.position.set(0.45, 1.3, 0.15); h.add(arm);
   tube(arm, 0.11, 0.11, 0.7, '#96643c', 0.28, -0.1, 0.1).rotation.z = 1.2;
   tube(arm, 0.05, 0.05, 0.4, '#444', 0.66, 0.1, 0.2);
   add(arm, new THREE.TorusGeometry(0.28, 0.06, 16, 40), '#c9a227', 0.66, 0.55, 0.2);
-  Object.assign(h, { head, eyes, mouth, arm, body });
+  const other = new THREE.Group(); other.position.set(-0.45, 1.3, 0.15); h.add(other);
+  tube(other, 0.11, 0.11, 0.75, '#96643c', -0.25, -0.2, 0.05).rotation.z = -0.9;
+  ball(other, 0.15, '#ffcda0', -0.55, -0.45, 0.05);
+  Object.assign(h, { head, eyes, brows, mouth, arm, other, legs, body });
   return h;
+}
+
+function effects() {                                        // dust, shockwave, stars, light rays, birds
+  const make = (n, fn) => Array.from({ length: n }, (_, i) => { const m = fn(i); m.castShadow = m.receiveShadow = false; m.visible = false; return m; });
+  const glow = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const flat = (geo, c) => { const m = new THREE.Mesh(geo, glow(c)); scene.add(m); return m; };
+  const dust = make(18, () => flat(new THREE.SphereGeometry(0.3, 12, 8), '#e9d2ae'));
+  const ring = make(1, () => flat(new THREE.RingGeometry(0.85, 1, 64), '#fff3a0'))[0]; ring.rotation.x = -Math.PI / 2;
+  const stars = make(24, () => flat(new THREE.OctahedronGeometry(0.16), '#fff06a'));
+  const rays = new THREE.Group(); rays.position.set(0, 1.8, -2.6); scene.add(rays);
+  for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(new THREE.CircleGeometry(7, 3, i * Math.PI / 6, 0.17), glow('#fff4b8')); rays.add(m); }
+  const birds = make(3, () => { const b = new THREE.Group(); scene.add(b); b.wings = [-1, 1].map(s => { const w = new THREE.Group(); b.add(w); box(w, 0.5, 0.05, 0.18, '#3a3550', s * 0.27, 0, 0, 0.02).castShadow = false; return w; }); return b; });
+  return { dust, ring, stars, rays, birds };
+}
+
+function animateEffects(t, rs) {
+  const k = t - rs, landed = t - 0.55;
+  fx.dust.forEach((m, i) => {
+    const a = i / 18 * 6.283; m.visible = landed > 0 && landed < 0.9;
+    m.position.set(Math.cos(a) * (1.2 + landed * 3), 0.25 + landed * 0.6 * rnd(i), Math.sin(a) * (0.8 + landed * 1.6) - 0.4);
+    m.scale.setScalar(0.5 + landed * 1.4); m.material.opacity = Math.max(0, 0.8 - landed);
+  });
+  fx.ring.visible = k > 0 && k < 0.9; fx.ring.position.set(0, 0.12, -0.3); fx.ring.scale.setScalar(0.5 + Math.max(k, 0) * 7);
+  fx.ring.material.opacity = Math.max(0, 1 - k / 0.9);
+  fx.stars.forEach((m, i) => {
+    const age = (k * 0.7 + rnd(i)) % 1; m.visible = k > 0.2;
+    m.position.set((rnd(i + 2) - 0.5) * 5, 0.5 + age * 4.5, (rnd(i + 4) - 0.5) * 2);
+    m.scale.setScalar(Math.sin(age * Math.PI)); m.rotation.y = t * 4 + i;
+  });
+  fx.rays.visible = k > 0; fx.rays.rotation.z = t * 0.35;
+  fx.rays.children.forEach(m => { m.material.opacity = 0.32 * Math.min(Math.max(k * 2, 0), 1); });
+  fx.birds.forEach((b, i) => {
+    b.visible = true; b.position.set(((t * (1.1 + i * 0.25) + i * 4) % 14) - 7, 5.2 + i * 0.7 + 0.2 * Math.sin(t * 2 + i), -6);
+    b.wings.forEach((w, j) => { w.rotation.z = (j ? 1 : -1) * 0.6 * Math.sin(t * 11 + i); });
+  });
+}
+
+// Each kind of prop makes its own entrance.
+function enter(t) {
+  const k = ease(t / 0.75);
+  prop.position.set(0, 0, -0.6); prop.rotation.set(0, 0.18 * Math.sin(t * 0.6), 0);
+  if (D.prop === 'train' || D.prop === 'road') { prop.position.x = (k - 1) * 10; prop.rotation.z = 0.12 * (1 - Math.min(t / 0.75, 1)); }
+  else if (D.prop === 'object') { prop.rotation.y += (1 - k) * 6.283; prop.position.y = (1 - k) * 4; }
+  else if (D.prop === 'track') { prop.position.z = -0.6 - (1 - k) * 12; }
+  else prop.position.y = (1 - k) * 7;
 }
 
 function fit(k, text, size, maxw) {
@@ -173,6 +222,7 @@ window.init = data => {
   prop = new THREE.Group(); prop.position.z = -0.6; scene.add(prop); (PROPS[D.prop] || PROPS.object)(prop);
   hero = detective(); hero.position.set(-1.1, 0, 3.0); hero.scale.setScalar(0.66); scene.add(hero);
   quiz = questionMark(); scene.add(quiz);
+  fx = effects();
   const colours = ['#ffd028', '#2eaa5a', '#d63e3e', '#ffffff', '#4aa8ff'];
   for (let i = 0; i < 90; i++) { const c = box(scene, 0.1, 0.16, 0.02, colours[i % 5], 0, -5, 0, 0.005); c.visible = false; c.castShadow = c.receiveShadow = false; confetti.push(c); }
 };
@@ -182,12 +232,12 @@ window.frame = t => {
   const think = t >= ge && t < gp, happy = t >= rs && t < rs + 2, talking = D.words.some(w => t >= w[1] && t <= w[2]);
   const punch = t >= rs ? Math.max(0, 1 - (t - rs) / 1.2) : 0;
   aim(t);
-  const drop = ease(t / 0.75), land = t > 0.45 && t < 0.95 ? Math.sin((t - 0.45) * Math.PI * 4) * (0.95 - t) * 0.5 : 0;
-  prop.position.x = 0; prop.position.y = (1 - drop) * 7 + (happy ? Math.abs(Math.sin((t - rs) * 6)) * 0.3 * punch : 0);
+  enter(t);
+  const land = t > 0.45 && t < 0.95 ? Math.sin((t - 0.45) * Math.PI * 4) * (0.95 - t) * 0.5 : 0;
+  if (happy) prop.position.y += Math.abs(Math.sin((t - rs) * 6)) * 0.3 * punch;
   prop.scale.set(1 + land + 0.08 * punch, 1 - land + 0.08 * punch, 1 + land);
   quiz.visible = t < rs; quiz.position.set(1.1, 3.75 + 0.15 * Math.sin(t * 3), -0.4);
   quiz.rotation.y = Math.sin(t * 2) * 0.6; quiz.scale.setScalar(ease((t - 0.5) / 0.4) * (think ? 1.2 + 0.12 * Math.sin(t * 10) : 1));
-  prop.rotation.y = 0.18 * Math.sin(t * 0.6);
   for (const o of spin) {
     if (o.userData.cloud !== undefined) o.position.x = ((o.userData.cloud + t * 0.3 + 11) % 22) - 11;
     else if (o.userData.lane !== undefined) o.position.z = -6 + ((o.userData.lane + t * 1.6) % 9);
@@ -196,12 +246,19 @@ window.frame = t => {
   const walk = smooth(t / 1.3);
   hero.position.x = -1.1 - 3 * (1 - walk);
   hero.position.y = happy ? Math.abs(Math.sin(t * 8)) * 0.35 : walk < 1 ? Math.abs(Math.sin(t * 11)) * 0.15 : 0;
-  hero.rotation.y = 0.25 + 0.12 * Math.sin(t * 1.3);
+  const jump = t - rs, flip = jump > 0 && jump < 0.7 ? smooth(jump / 0.7) : 0;
+  hero.position.y += flip ? Math.sin(flip * Math.PI) * 1.1 : 0;
+  hero.rotation.y = 0.25 + 0.12 * Math.sin(t * 1.3) + flip * 6.283;
   hero.body.scale.y = 1 + 0.02 * Math.sin(t * 3);
+  hero.legs.forEach((leg, i) => { leg.rotation.x = walk < 1 ? 0.7 * Math.sin(t * 11 + i * Math.PI) : 0; });
   hero.head.rotation.z = think ? 0.18 : 0.05 * Math.sin(t * 2);
-  for (const e of hero.eyes) { e.scale.y = (t % 3.1) < 0.12 ? 0.1 : 1; e.pupil.position.y = think ? 0.06 : 0; }
-  hero.mouth.scale.set(1.3, talking && Math.floor(t * 9) % 2 ? 1 : 0.35, 0.5);
-  hero.arm.rotation.z = happy ? 0.7 : 0.1 * Math.sin(t * 2.2);
+  hero.head.rotation.x = talking ? 0.05 * Math.sin(t * 9) : 0;
+  for (const e of hero.eyes) { e.scale.y = (t % 3.1) < 0.12 ? 0.1 : 1; e.scale.x = e.scale.z = happy ? 1.3 : 1; e.pupil.position.y = think ? 0.06 : 0; }
+  hero.brows.forEach((b, i) => { b.rotation.z = (i ? -1 : 1) * (think ? -0.35 : happy ? 0.25 : 0); b.position.y = happy ? 0.38 : 0.29; });
+  hero.mouth.scale.set(1.3, happy ? 1.2 : talking && Math.floor(t * 9) % 2 ? 1 : 0.35, 0.5);
+  hero.arm.rotation.z = happy ? 0.9 : 0.1 * Math.sin(t * 2.2);
+  hero.other.rotation.z = happy ? -1.9 + 0.3 * Math.sin(t * 14) : think ? 1.7 : 0.25 * Math.sin(t * 3);   // wave, chin, gesture
+  animateEffects(t, rs);
   confetti.forEach((c, i) => {
     const k = t - rs; c.visible = k > 0 && k < 2.2;
     const ang = rnd(i) * 6.28, v = 1 + rnd(i + 5) * 3.5;
@@ -211,6 +268,12 @@ window.frame = t => {
   renderer.render(scene, camera);
 
   g.drawImage(renderer.domElement, 0, 0, W, H);             // crisp 2D overlay
+  if (think) {                                              // tension: spotlight with a heartbeat
+    const beat = Math.pow(Math.abs(Math.sin((t - ge) * Math.PI)), 8);
+    const shade = g.createRadialGradient(540, 900, 260 - 40 * beat, 540, 900, 1100);
+    shade.addColorStop(0, 'rgba(20,8,40,0)'); shade.addColorStop(1, `rgba(20,8,40,${0.62 + 0.2 * beat})`);
+    g.fillStyle = shade; g.fillRect(0, 0, W, H);
+  }
   if (t >= rs && t < rs + 0.3) { g.fillStyle = `rgba(255,255,255,${0.75 * (1 - (t - rs) / 0.3)})`; g.fillRect(0, 0, W, H); }
   g.save(); g.translate(540, 210 + 6 * Math.sin(t * 2)); const pop = 0.4 + 0.6 * ease(t / 0.45); g.scale(pop, pop);
   words(D.header, 0, 0, 96, '#ffd028', 960, 20); g.restore();

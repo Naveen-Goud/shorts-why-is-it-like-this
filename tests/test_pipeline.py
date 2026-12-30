@@ -43,6 +43,15 @@ class FakeYT:
     def execute(self): return {"id": "vid"}
 
 class Tests(unittest.TestCase):
+    def test_tags_hashtags_and_youtube_schedule(self):
+        m = {**EP, "tags": ["facts", "train x mark", "x" * 600], "hashtags": ["#shorts", "#railway", "a b"]}
+        b = publish.body(m, "2027-01-01T00:30:00Z")
+        self.assertIn("train x mark", b["snippet"]["tags"])
+        self.assertLessEqual(sum(len(t) + 3 for t in b["snippet"]["tags"]), 450)
+        self.assertEqual(len(publish.metadata(m)[1]), 5)
+        self.assertEqual(b["status"]["publishAt"], "2027-01-01T00:30:00Z")
+        self.assertEqual(b["status"]["privacyStatus"], "private")
+
     def test_episode_valid(self):
         content.validate(dict(EP))
 

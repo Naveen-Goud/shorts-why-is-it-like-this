@@ -6,7 +6,7 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 from googleapiclient.http import MediaFileUpload
-from shorts import schedule
+from shorts import config, schedule
 from shorts.store import ReleaseStore
 
 def youtube():
@@ -15,13 +15,24 @@ def youtube():
     creds.refresh(Request())
     return build("youtube", "v3", credentials=creds)
 
-def body(m, publish_at):
+def metadata(m):
+    """Episode tags first, then series tags, within YouTube's limit; at most 5 hashtags."""
     tags, size = [], 0
-    for t in m.get("tags", []):
-        if size + len(t) < 450:
-            tags.append(t.lstrip("#")); size += len(t) + 3
+    for t in [*m.get("tags", []), *config.BASE_TAGS]:
+        t = str(t).lstrip("#").replace("<", "").replace(">", "").strip()
+        if t and t.lower() not in (x.lower() for x in tags) and size + len(t) + 3 <= 450:
+            tags.append(t); size += len(t) + 3
+    hashtags = []
+    for h in ["#shorts", *m.get("hashtags", []), *config.BASE_HASHTAGS]:
+        h = "#" + str(h).lstrip("#").replace(" ", "")
+        if len(h) > 1 and h.lower() not in (x.lower() for x in hashtags):
+            hashtags.append(h)
+    return tags, hashtags[:5]
+
+def body(m, publish_at):
+    tags, hashtags = metadata(m)
     sources = ", ".join(m.get("sources", [])[:5])
-    text = f"{m['description']}\n\nSources: {sources}\n\n{' '.join(m.get('hashtags', ['#shorts']))}"
+    text = f"{m['description']}\n\nSources: {sources}\n\n{config.MENTIONS}\n{' '.join(hashtags)}"
     return {"snippet": {"title": m["title"][:100].replace("<", "").replace(">", ""),
                         "description": text[:4900].replace("<", "").replace(">", ""),
                         "tags": tags, "categoryId": "27", "defaultLanguage": m["lang"]},

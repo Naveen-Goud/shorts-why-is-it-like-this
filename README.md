@@ -8,7 +8,7 @@ Automated Shorts: published every day at 06:00 and 16:00 IST, uploaded at least 
 
 ## Variables (optional)
 `PUBLISH_TIMES` (06:00,16:00), `MIN_LEAD_HOURS` (24), `MAX_QUEUE` (4; 0 = no limit), `CHANNEL_LANG` (en/te),
-`GEMINI_MODEL`, `GEMINI_VOICE`, `TTS_PROVIDER` (gemini/azure/elevenlabs, with that provider's secrets).
+`MENTIONS` (your own or collaborators' @handles), `GEMINI_MODEL`, `GEMINI_VOICE`, `TTS_PROVIDER` (gemini/azure/elevenlabs, with that provider's secrets).
 
 ## How timing works
 Creation runs up to 4 times a day and pauses while 4 videos are waiting. Each run then uploads waiting videos as

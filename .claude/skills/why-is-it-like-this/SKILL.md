@@ -35,16 +35,30 @@ Apply this to every visual change.
 Voice only: no music or sound effects. A silent voiceover fails the run.
 
 ## Script standard
-- Hook in 12 words or fewer, speaking to "you", with a tension. No "Did you know" or greetings.
-- Tempting wrong options; a reveal that opens with the twist and gives one concrete picture.
-- Short spoken sentences, 60-85 words in all. The last line invites a replay.
-- Never trade accuracy for drama.
+- A tiny drama: tense hook in 12 words or fewer, an "imagine" scene with stakes, tempting options, a beat of
+  suspense, the twist, who it protects, and an emotional last line that loops.
+- Short spoken sentences, 60-85 words in all. No "Did you know" or greetings.
+- Imagined scenes are labelled "imagine". Never invent accidents, people, numbers or history.
+
+## Motion and effects
+| Moment | What happens |
+|---|---|
+| Opening | Each prop type has its own entrance, dust puffs, detective walks in, birds fly |
+| Countdown | Spotlight with a heartbeat, close-up, hand to chin, worried brows |
+| Reveal | Flash, shake, shockwave ring, light rays, stars, confetti, detective flips and waves |
+
+Subtitles are approved by the owner: do not change the caption code unless asked.
+
+## Publishing and reach
+- Upload ahead as private with `publishAt`; YouTube makes it public at 06:00 or 16:00 IST (`PUBLISH_TIMES`).
+- Episode tags plus `BASE_TAGS`; `#shorts` and up to 4 more hashtags; all must match the video.
+- `MENTIONS` holds only the owner's or a collaborator's handles. Never tag unrelated channels.
 
 ## Editorial rules
 - Only facts an official or reputable source states clearly. A wrong reveal costs more than a skipped day.
 - No myths, disputed history, religion, politics, health or finance advice, or real people.
 - Vary the object type between episodes (rail, road, building, household, money).
-- Plain spoken language; 65-95 words.
+- Plain spoken language.
 
 ## Episode data
 `subject, title, header, hook, guess, options[3], answer_index, reveal, loop, description, prop, prop_label, tags, hashtags, sources, lang, status`

@@ -20,5 +20,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           YOUTUBE_TOKEN_B64: ${{ secrets.YOUTUBE_TOKEN_B64 }}
+          MENTIONS: ${{ vars.MENTIONS }}
           PUBLISH_TIMES: ${{ vars.PUBLISH_TIMES }}
           MIN_LEAD_HOURS: ${{ vars.MIN_LEAD_HOURS }}
