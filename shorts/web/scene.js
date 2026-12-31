@@ -45,7 +45,7 @@ const PROPS = {
       tube(wheel, 0.38, 0.38, 0.25, '#3c3c46', 0, 0, 0).rotation.x = Math.PI / 2;
       box(wheel, 0.55, 0.1, 0.05, '#aab', 0, 0, 0.16, 0.02); spin.push(wheel);
     }
-    label(p, D.label, 3.2, 0.7, 0, 1.15, 0.95);
+    label(p, D.label, 2.6, 0.7, 0.75, 1.15, 0.95);
   },
   milestone(p) {
     box(p, 2.0, 2.4, 0.9, '#f4f4f4', 0, 1.2, 0, 0.3);
@@ -86,25 +86,82 @@ const PROPS = {
   }
 };
 
+// Cartoon ink outline: a slightly larger, back-face copy of each solid mesh.
+const inkMat = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
+function outline(root, width = 0.028) {
+  const solid = [];
+  root.traverse(o => { if (o.isMesh && o.material.isMeshToonMaterial && !o.userData.noInk) solid.push(o); });
+  for (const m of solid) {
+    m.geometry.computeBoundingBox();
+    const size = m.geometry.boundingBox.getSize(new THREE.Vector3()), mid = m.geometry.boundingBox.getCenter(new THREE.Vector3());
+    const hull = new THREE.Mesh(m.geometry, inkMat), k = [size.x, size.y, size.z].map(v => 1 + 2 * width / Math.max(v, 0.08));
+    hull.scale.set(...k); hull.position.set(mid.x * (1 - k[0]), mid.y * (1 - k[1]), mid.z * (1 - k[2])); m.add(hull);
+  }
+}
+const lathe = (p, pts, color, x, y, z) => add(p, new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, h)), 48), color, x, y, z);
+const limb = (p, len, r, color) => { const m = add(p, new THREE.CapsuleGeometry(r, len, 8, 20), color); return m; };
+const plain = m => { m.userData.noInk = true; m.castShadow = false; return m; };
+
+function hand(p, x, y, z) {
+  const h = new THREE.Group(); h.position.set(x, y, z); p.add(h);
+  ball(h, 0.13, '#ffcda0', 0, 0, 0);
+  for (let i = -1; i <= 1; i++) ball(h, 0.055, '#ffcda0', i * 0.075, -0.11, 0.03);
+  ball(h, 0.06, '#ffcda0', 0.12, 0.01, 0.06);
+  return h;
+}
+
 function detective() {
   const h = new THREE.Group();
-  const body = tube(h, 0.38, 0.62, 1.15, '#96643c', 0, 0.85, 0);
-  const legs = [-0.25, 0.25].map(x => { const leg = new THREE.Group(); leg.position.set(x, 0.45, 0); h.add(leg); box(leg, 0.3, 0.45, 0.5, '#2b2433', 0, -0.25, 0.08); return leg; });
-  const head = new THREE.Group(); head.position.y = 2.0; h.add(head);
-  ball(head, 0.66, '#ffcda0', 0, 0, 0);
-  tube(head, 0.86, 0.86, 0.08, '#644129', 0, 0.42, 0); tube(head, 0.45, 0.6, 0.45, '#644129', 0, 0.66, 0);
-  tube(head, 0.605, 0.605, 0.1, '#d63e3e', 0, 0.52, 0);
-  const eyes = [-0.23, 0.23].map(x => { const e = new THREE.Group(); e.position.set(x, 0.08, 0.6); head.add(e); ball(e, 0.15, '#fff', 0, 0, 0); e.pupil = ball(e, 0.07, INK, 0, 0, 0.12); return e; });
-  const brows = [-0.23, 0.23].map(x => box(head, 0.28, 0.07, 0.08, '#3a2418', x, 0.29, 0.68, 0.02));
-  const mouth = ball(head, 0.14, '#78202a', 0, -0.27, 0.6);
-  const arm = new THREE.Group(); arm.position.set(0.45, 1.3, 0.15); h.add(arm);
-  tube(arm, 0.11, 0.11, 0.7, '#96643c', 0.28, -0.1, 0.1).rotation.z = 1.2;
-  tube(arm, 0.05, 0.05, 0.4, '#444', 0.66, 0.1, 0.2);
-  add(arm, new THREE.TorusGeometry(0.28, 0.06, 16, 40), '#c9a227', 0.66, 0.55, 0.2);
-  const other = new THREE.Group(); other.position.set(-0.45, 1.3, 0.15); h.add(other);
-  tube(other, 0.11, 0.11, 0.75, '#96643c', -0.25, -0.2, 0.05).rotation.z = -0.9;
-  ball(other, 0.15, '#ffcda0', -0.55, -0.45, 0.05);
+  const body = new THREE.Group(); h.add(body);                       // flared trench coat
+  lathe(body, [[0.01, 0.38], [0.66, 0.4], [0.58, 0.62], [0.44, 0.98], [0.42, 1.25], [0.3, 1.45], [0.01, 1.5]], '#b7773f', 0, 0, 0);
+  add(body, new THREE.TorusGeometry(0.47, 0.055, 12, 48), '#4a2c1c', 0, 0.9, 0).rotation.x = Math.PI / 2;
+  box(body, 0.16, 0.13, 0.06, '#ffd028', 0, 0.9, 0.5, 0.02);
+  for (const y of [1.13, 0.7]) ball(body, 0.045, '#4a2c1c', 0.1, y, y > 1 ? 0.43 : 0.54);
+  for (const s of [-1, 1]) box(body, 0.3, 0.13, 0.1, '#8f5a30', s * 0.17, 1.36, 0.32, 0.04).rotation.z = s * 0.55;
+  add(body, new THREE.TorusGeometry(0.27, 0.09, 16, 40), '#d63e3e', 0, 1.46, 0).rotation.x = Math.PI / 2;
+  box(body, 0.16, 0.42, 0.07, '#d63e3e', -0.14, 1.22, 0.42, 0.03).rotation.z = -0.12;
+  const legs = [-0.23, 0.23].map(x => {
+    const leg = new THREE.Group(); leg.position.set(x, 0.45, 0); h.add(leg);
+    limb(leg, 0.14, 0.13, '#3a3550').position.y = -0.14;
+    ball(leg, 0.19, '#2b2433', 0, -0.33, 0.1).scale.set(1, 0.65, 1.45);
+    return leg;
+  });
+  const head = new THREE.Group(); head.position.y = 2.08; h.add(head);
+  ball(head, 0.68, '#ffcda0', 0, 0, 0).scale.set(1, 0.96, 0.94);
+  for (const s of [-1, 1]) {
+    ball(head, 0.14, '#ffcda0', s * 0.67, -0.02, 0);
+    plain(ball(head, 0.1, '#f59a8a', s * 0.4, -0.17, 0.51)).scale.set(1.2, 0.7, 0.35);
+    for (let i = 0; i < 3; i++) ball(head, 0.15, '#4a2c1c', s * (0.6 - i * 0.05), 0.26 - i * 0.14, -0.2 - i * 0.1);
+  }
+  ball(head, 0.6, '#4a2c1c', 0, 0.04, -0.14);
+  ball(head, 0.095, '#f2b183', 0, -0.08, 0.67);
+  const eyes = [-0.23, 0.23].map(x => {
+    const e = new THREE.Group(); e.position.set(x, 0.09, 0.57); head.add(e);
+    ball(e, 0.17, '#ffffff', 0, 0, 0).scale.z = 0.7;
+    e.pupil = new THREE.Group(); e.pupil.position.set(0, 0, 0.11); e.add(e.pupil);
+    plain(ball(e.pupil, 0.09, '#5a3418', 0, 0, 0)).scale.z = 0.5;
+    plain(ball(e.pupil, 0.05, INK, 0, 0, 0.035)).scale.z = 0.5;
+    e.pupil.add(new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), new THREE.MeshBasicMaterial({ color: '#fff' })));
+    e.pupil.children[2].position.set(0.035, 0.038, 0.065);
+    return e;
+  });
+  const brows = [-0.23, 0.23].map(x => box(head, 0.27, 0.065, 0.08, '#3a2418', x, 0.29, 0.66, 0.02));
+  const mouth = ball(head, 0.14, '#8a2432', 0, -0.3, 0.57);
+  const hat = new THREE.Group(); hat.position.set(0, 0.48, -0.02); hat.rotation.x = -0.12; head.add(hat);
+  lathe(hat, [[0.01, -0.02], [0.9, -0.04], [0.93, 0.03], [0.55, 0.07], [0.5, 0.36], [0.36, 0.5], [0.12, 0.45], [0.01, 0.47]], '#7a4a2a', 0, 0, 0);
+  add(hat, new THREE.TorusGeometry(0.535, 0.055, 12, 48), '#d63e3e', 0, 0.14, 0).rotation.x = Math.PI / 2;
+  const arm = new THREE.Group(); arm.position.set(0.38, 1.32, 0.1); h.add(arm);   // magnifier arm
+  const a1 = limb(arm, 0.45, 0.12, '#b7773f'); a1.position.set(0.27, -0.09, 0.08); a1.rotation.z = 1.25;
+  hand(arm, 0.62, 0.03, 0.18);
+  tube(arm, 0.05, 0.05, 0.36, '#4a2c1c', 0.67, 0.22, 0.22);
+  add(arm, new THREE.TorusGeometry(0.28, 0.06, 16, 48), '#e0b32e', 0.69, 0.66, 0.22);
+  const glass = new THREE.Mesh(new THREE.CircleGeometry(0.25, 40), new THREE.MeshBasicMaterial({ color: '#cfefff', transparent: true, opacity: 0.35 }));
+  glass.position.set(0.69, 0.66, 0.22); arm.add(glass);
+  const other = new THREE.Group(); other.position.set(-0.38, 1.32, 0.1); h.add(other);
+  const a2 = limb(other, 0.45, 0.12, '#b7773f'); a2.position.set(-0.22, -0.2, 0.05); a2.rotation.z = -0.85;
+  hand(other, -0.48, -0.43, 0.08);
   Object.assign(h, { head, eyes, brows, mouth, arm, other, legs, body });
+  outline(h);
   return h;
 }
 
@@ -219,7 +276,7 @@ window.init = data => {
     for (const [dx, r] of [[-0.8, 0.6], [0, 0.9], [0.9, 0.65]]) ball(c, r, '#ffffff', dx, 0, 0).castShadow = false;
     spin.push(Object.assign(c, { userData: { cloud: c.position.x } }));
   }
-  prop = new THREE.Group(); prop.position.z = -0.6; scene.add(prop); (PROPS[D.prop] || PROPS.object)(prop);
+  prop = new THREE.Group(); prop.position.z = -0.6; scene.add(prop); (PROPS[D.prop] || PROPS.object)(prop); outline(prop, 0.035);
   hero = detective(); hero.position.set(-1.1, 0, 3.0); hero.scale.setScalar(0.66); scene.add(hero);
   quiz = questionMark(); scene.add(quiz);
   fx = effects();
@@ -236,7 +293,7 @@ window.frame = t => {
   const land = t > 0.45 && t < 0.95 ? Math.sin((t - 0.45) * Math.PI * 4) * (0.95 - t) * 0.5 : 0;
   if (happy) prop.position.y += Math.abs(Math.sin((t - rs) * 6)) * 0.3 * punch;
   prop.scale.set(1 + land + 0.08 * punch, 1 - land + 0.08 * punch, 1 + land);
-  quiz.visible = t < rs; quiz.position.set(1.1, 3.75 + 0.15 * Math.sin(t * 3), -0.4);
+  quiz.visible = t < rs; quiz.position.set(D.prop === 'station' || D.prop === 'building' ? 2.0 : 1.1, (D.prop === 'building' || D.prop === 'station' ? 4.4 : 3.75) + 0.15 * Math.sin(t * 3), -0.4);
   quiz.rotation.y = Math.sin(t * 2) * 0.6; quiz.scale.setScalar(ease((t - 0.5) / 0.4) * (think ? 1.2 + 0.12 * Math.sin(t * 10) : 1));
   for (const o of spin) {
     if (o.userData.cloud !== undefined) o.position.x = ((o.userData.cloud + t * 0.3 + 11) % 22) - 11;
