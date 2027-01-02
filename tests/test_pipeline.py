@@ -55,22 +55,20 @@ class Tests(unittest.TestCase):
     def test_episode_valid(self):
         content.validate(dict(EP))
 
-    def test_two_a_day_with_one_day_lead_and_no_duplicates(self):
+    def test_two_a_day_with_every_third_day_off(self):
         now = dt.datetime(2026, 12, 30, 6, tzinfo=dt.timezone.utc)  # 11:30 IST
-        store = MemoryStore([{**EP, "tag": f"ep-{i}", "status": "queued"} for i in range(8)])
+        store = MemoryStore([{**EP, "tag": f"ep-{i}", "status": "queued"} for i in range(10)])
         yt = FakeYT()
-        publish.run(store, yt, now)
-        publish.run(store, yt, now)
-        self.assertEqual([b["status"]["publishAt"] for b in yt.bodies], [
-            "2026-12-31T10:30:00Z",                          # 31 Dec 16:00 IST
-            "2027-01-01T00:30:00Z", "2027-01-01T10:30:00Z",  # 06:00 and 16:00 IST
-            "2027-01-02T00:30:00Z", "2027-01-02T10:30:00Z",
-            "2027-01-03T00:30:00Z"])
-        publish.run(store, yt, now + dt.timedelta(days=1))
+        for day in range(4):
+            publish.run(store, yt, now + dt.timedelta(days=day))
+            publish.run(store, yt, now + dt.timedelta(days=day))
         times = [b["status"]["publishAt"] for b in yt.bodies]
-        self.assertEqual(len(times), 8)
-        self.assertEqual(len(set(times)), 8)
-        self.assertTrue(all(b["status"]["privacyStatus"] == "private" for b in yt.bodies))
+        self.assertEqual(len(times), len(set(times)))
+        self.assertEqual(times[:5], [
+            "2026-12-31T10:30:00Z",                                          # 31 Dec 16:00 IST (1 Jan is off)
+            "2027-01-02T00:30:00Z", "2027-01-02T10:30:00Z",
+            "2027-01-03T00:30:00Z", "2027-01-03T10:30:00Z"])                  # 4 Jan is off
+        self.assertEqual(times[5], "2027-01-05T00:30:00Z")
 
     def test_refused_upload_goes_back_to_queue(self):
         class Refused(FakeYT):

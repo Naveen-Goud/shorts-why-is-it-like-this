@@ -7,7 +7,7 @@ Automated Shorts: published every day at 06:00 and 16:00 IST, uploaded at least 
 `YOUTUBE_TOKEN_B64` (base64 of the token JSON; use a token for the NEW channel).
 
 ## Variables (optional)
-`PUBLISH_TIMES` (06:00,16:00), `MIN_LEAD_HOURS` (24), `MAX_QUEUE` (4; 0 = no limit), `CHANNEL_LANG` (en/te),
+`PUBLISH_TIMES` (06:00,16:00), `REST_DATE` (2027-01-04) and `REST_EVERY` (3; 0 = no days off), `MIN_LEAD_HOURS` (24), `MAX_QUEUE` (4; 0 = no limit), `CHANNEL_LANG` (en/te),
 `MENTIONS` (your own or collaborators' @handles), `GEMINI_MODEL`, `GEMINI_VOICE`, `TTS_PROVIDER` (gemini/azure/elevenlabs, with that provider's secrets).
 
 ## How timing works

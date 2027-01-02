@@ -50,6 +50,7 @@ Voice only: no music or sound effects. A silent voiceover fails the run.
 Subtitles are approved by the owner: do not change the caption code unless asked.
 
 ## Publishing and reach
+- Two posting days, then one day off (`REST_DATE`, `REST_EVERY`); creation still runs daily.
 - Upload ahead as private with `publishAt`; YouTube makes it public at 06:00 or 16:00 IST (`PUBLISH_TIMES`).
 - Episode tags plus `BASE_TAGS`; `#shorts` and up to 4 more hashtags; all must match the video.
 - `MENTIONS` holds only the owner's or a collaborator's handles. Never tag unrelated channels.
